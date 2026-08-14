@@ -1,19 +1,26 @@
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg_pool import ConnectionPool
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 
 from app.api.routes_auth import router as auth_router
+from app.api.routes_runs import router as runs_router
 from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.core.observability import RequestLoggingMiddleware, configure_logging
 from app.db.session import SessionLocal, init_db
+from app.graph.pipeline import build_graph
+
+logger = logging.getLogger("agentrail.checkpoint")
 
 
 @asynccontextmanager
@@ -21,7 +28,33 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
     init_db()
-    yield
+
+    checkpoint_pool: ConnectionPool | None = None
+    try:
+        if settings.checkpoint_enabled and settings.postgres_url:
+            checkpoint_pool = ConnectionPool(
+                settings.postgres_url,
+                min_size=1,
+                max_size=10,
+                open=True,
+                kwargs={"autocommit": True},
+            )
+            checkpointer = PostgresSaver(checkpoint_pool)
+            checkpointer.setup()
+            app.state.checkpointer = checkpointer
+        else:
+            app.state.checkpointer = None
+            logger.warning(
+                "CHECKPOINT_ENABLED is false or POSTGRES_URL is unset — runs will not "
+                "survive a restart."
+            )
+
+        app.state.graph = build_graph(app.state.checkpointer)
+
+        yield
+    finally:
+        if checkpoint_pool is not None:
+            checkpoint_pool.close()
 
 
 settings = get_settings()
@@ -38,6 +71,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth_router)
+app.include_router(runs_router)
 
 
 @app.get("/health")

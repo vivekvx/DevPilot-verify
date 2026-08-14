@@ -31,6 +31,16 @@ uv sync --extra dev
 uv run uvicorn app.main:app --port 8000 --reload
 ```
 
+Runs use in-memory state by default. To persist runs across restarts, set
+`CHECKPOINT_ENABLED=true` and `POSTGRES_URL` in `.env` — this backs LangGraph
+with `PostgresSaver` so a run can be resumed with `POST /api/runs/{run_id}/resume`
+after a crash or restart. A local Postgres for development:
+
+```bash
+docker run -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
+psql postgresql://localhost:5432/postgres -c "CREATE DATABASE agentrail_dev;"
+```
+
 ### Frontend
 
 ```bash

@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     allowed_origins: str = "http://localhost:3000,https://frontend-seven-eta-91.vercel.app"  # comma-separated
 
+    # Durable checkpointing (LangGraph PostgresSaver)
+    postgres_url: str | None = None
+    checkpoint_enabled: bool = False
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"
@@ -50,6 +54,10 @@ class Settings(BaseSettings):
                 )
             logger.warning(
                 "SECRET_KEY is using the insecure default. Set SECRET_KEY before deploying."
+            )
+        if self.checkpoint_enabled and self.is_production and not self.postgres_url:
+            raise ValueError(
+                "POSTGRES_URL is required in production when CHECKPOINT_ENABLED=true"
             )
         return self
 
