@@ -1,0 +1,1 @@
+This directory contains the original Agentrail codebase-onboarding tool. It was archived on 2026-08-15 when the project pivoted to patch verification. See PLAN.md at the repo root for the new thesis. The last commit of the onboarding tool is tagged v0-onboarding.

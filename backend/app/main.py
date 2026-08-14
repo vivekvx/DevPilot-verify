@@ -10,7 +10,6 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 
 from app.api.routes_auth import router as auth_router
-from app.api.routes_repos import router as repos_router
 from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.core.observability import RequestLoggingMiddleware, configure_logging
@@ -39,7 +38,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth_router)
-app.include_router(repos_router)
 
 
 @app.get("/health")

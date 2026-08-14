@@ -22,28 +22,6 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     allowed_origins: str = "http://localhost:3000,https://frontend-seven-eta-91.vercel.app"  # comma-separated
 
-    # Tour + chat generation (Ollama, local LLM)
-    ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.2"
-    ollama_embed_model: str = "nomic-embed-text"
-    ollama_timeout_seconds: int = 120
-    # RAG chat
-    rag_max_chunks: int = (
-        400  # ponytail: cap per repo; pgvector if repos outgrow brute-force cosine
-    )
-    rag_chunk_chars: int = 1200
-    rag_top_k: int = 6
-
-    # Repo scanning
-    repo_workspace_dir: str = "./data/repos"
-    git_clone_timeout_seconds: int = 60
-    max_repo_files: int = 20000
-    # DoS hardening
-    max_repo_size_kb: int = 200_000  # reject repos larger than ~200 MB before clone
-    max_concurrent_scans: int = 2  # cap simultaneous clones
-    scan_rate_limit: str = "10/hour"  # per-IP limit on imports
-    github_api_timeout_seconds: int = 10
-
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"

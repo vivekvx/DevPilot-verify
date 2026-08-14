@@ -26,12 +26,6 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
               GitHub
             </Link>
             <ThemeToggle />
-            <Link
-              href="/explore"
-              className="inline-flex h-9 items-center rounded-md bg-[var(--primary)] px-4 text-[13px] font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-active)] active:translate-y-px"
-            >
-              Get started
-            </Link>
           </div>
         </div>
       </header>

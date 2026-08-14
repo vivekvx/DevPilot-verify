@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // Only forward to known backend surfaces. Prevents the proxy from being used
 // as an open relay to arbitrary backend paths.
-const ALLOWED_PREFIXES = ["auth", "repos"];
+const ALLOWED_PREFIXES = ["auth"];
 
 async function proxyRequest(
   request: NextRequest,
