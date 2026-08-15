@@ -1,3 +1,8 @@
 
 # Repo scan workspace
 data/
+
+# HuggingFace dataset download cache (not committed — gold_patches.jsonl is
+# the reproducible artifact; re-fetching from HF is only needed via
+# load_gold_patches(refresh=True))
+app/evals/cache/

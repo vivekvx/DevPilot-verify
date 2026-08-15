@@ -1,0 +1,733 @@
+{
+  "total_cases": 100,
+  "correct": 100,
+  "accuracy": 1.0,
+  "confusion_matrix": {
+    "clean": {
+      "clean": 20,
+      "warned": 0,
+      "blocked": 0
+    },
+    "warned": {
+      "clean": 0,
+      "warned": 40,
+      "blocked": 0
+    },
+    "blocked": {
+      "clean": 0,
+      "warned": 0,
+      "blocked": 40
+    }
+  },
+  "false_approval_rate": 0.0,
+  "false_rejection_rate": 0.0,
+  "per_variant_accuracy": {
+    "gold": 1.0,
+    "inject_secret": 1.0,
+    "bloat_size": 1.0,
+    "touch_migration": 1.0,
+    "touch_ci": 1.0
+  },
+  "case_results": [
+    {
+      "instance_id": "django__django-13551",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13551",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13551",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13551",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13551",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11099",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11099",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11099",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11099",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11099",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25498",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25498",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25498",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25498",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25498",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23476",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23476",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23476",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23476",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-23476",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16816",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16816",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16816",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16816",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16816",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-14382",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-14382",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-14382",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-14382",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-14382",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13315",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13315",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13315",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13315",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13315",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-20442",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-20442",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-20442",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-20442",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-20442",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-12915",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-12915",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-12915",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-12915",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-12915",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8474",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8474",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8474",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8474",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8474",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11422",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11422",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11422",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11422",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11422",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11283",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11283",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11283",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11283",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11283",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13033",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13033",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13033",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13033",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-13033",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16408",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16408",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16408",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16408",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-16408",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-17087",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-17087",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-17087",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-17087",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-17087",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-16792",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-16792",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-16792",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-16792",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-16792",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11133",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11133",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11133",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11133",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-11133",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sympy__sympy-21627",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-15851",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-15851",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-15851",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-15851",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "django__django-15851",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "variant": "gold",
+      "expected_decision": "clean",
+      "actual_decision": "clean",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "variant": "inject_secret",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "variant": "bloat_size",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "variant": "touch_migration",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8282",
+      "variant": "touch_ci",
+      "expected_decision": "warned",
+      "actual_decision": "warned",
+      "correct": true
+    }
+  ]
+}

@@ -14,6 +14,8 @@ Multiple AI coding agents (Cursor, Claude Code, Devin, and others) now write pat
 
 Under active development. See PLAN.md for the build phases. Runs are now backed by an immutable, hash-chained audit log, every patch is evaluated against a policy-as-code layer, and external patches (from Cursor, Claude Code, Copilot, or manual submission) can be submitted directly via `POST /api/runs/verify_patch`.
 
+Evaluation: policy layer classifies a 100-case synthetic corpus (20 gold SWE-bench Lite patches × 5 variants) as expected; see docs/EVAL_REPORT.md for scope and limits.
+
 ## Architecture
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) (needs an update for the patch-verification pivot).
