@@ -12,7 +12,7 @@ Multiple AI coding agents (Cursor, Claude Code, Devin, and others) now write pat
 
 ## Current status
 
-Under active development. See PLAN.md for the build phases.
+Under active development. See PLAN.md for the build phases. Runs are now backed by an immutable, hash-chained audit log.
 
 ## Architecture
 

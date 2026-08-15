@@ -7,6 +7,7 @@ import pytest
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg_pool import ConnectionPool
 
+from app.db.session import Base, SessionLocal, engine
 from app.graph.pipeline import build_graph
 
 POSTGRES_URL = os.getenv("TEST_POSTGRES_URL", "postgresql://localhost:5432/agentrail_dev")
@@ -24,6 +25,7 @@ def _make_pool() -> ConnectionPool:
 
 
 def test_run_survives_simulated_crash_and_resumes_to_completion() -> None:
+    Base.metadata.create_all(bind=engine)  # audit_log — nodes write audit entries too
     thread_id = str(uuid.uuid4())
     config = {"configurable": {"thread_id": thread_id}}
 
@@ -32,7 +34,7 @@ def test_run_survives_simulated_crash_and_resumes_to_completion() -> None:
     pool = _make_pool()
     saver = PostgresSaver(pool)
     saver.setup()
-    graph = build_graph(saver, interrupt_after=["scan"])
+    graph = build_graph(saver, SessionLocal, interrupt_after=["scan"])
 
     initial_state = {
         "run_id": thread_id,
@@ -55,7 +57,7 @@ def test_run_survives_simulated_crash_and_resumes_to_completion() -> None:
     pool2 = _make_pool()
     saver2 = PostgresSaver(pool2)
     saver2.setup()
-    graph2 = build_graph(saver2)  # no interrupt this time — run to completion
+    graph2 = build_graph(saver2, SessionLocal)  # no interrupt this time — run to completion
 
     # 4. Resume on the same run_id.
     result = graph2.invoke(None, config=config)

@@ -7,6 +7,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
 
+from app.db.models_audit import AuditLogEntry  # noqa: F401 — registers on Base.metadata
+
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)

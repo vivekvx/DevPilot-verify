@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 "survive a restart."
             )
 
-        app.state.graph = build_graph(app.state.checkpointer)
+        app.state.graph = build_graph(app.state.checkpointer, SessionLocal)
 
         yield
     finally:

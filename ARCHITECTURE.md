@@ -28,3 +28,39 @@ nodes, no re-derivation of state. This is what lets a crashed backend
 process restart, reattach to a Postgres-backed checkpointer, and finish
 runs that were in flight when it died (see
 `backend/tests/test_checkpoint_resume.py`).
+
+## Audit log
+
+Every decision Agentrail's pipeline makes is recorded in an `audit_log`
+table (`backend/app/db/models_audit.py`) as an append-only, hash-chained
+sequence of rows, one per run event (`run_created`, `node_started`,
+`node_completed`, `human_decision`, `run_completed`, `run_failed`). Each
+row stores its `run_id`, a timezone-aware `timestamp`, an `event_type`, a
+`payload_json` blob for that event's structured data, the `prev_hash` of
+the previous entry for that run, and its own `entry_hash`.
+
+`entry_hash` is a sha256 hex digest (`backend/app/audit/chain.py`,
+`compute_entry_hash`) of
+`f"{timestamp_iso}|{event_type}|{payload_str}|{prev_hash}"`, where
+`timestamp_iso` is ISO 8601 with microsecond precision and `payload_str`
+is `json.dumps(payload_json, sort_keys=True, separators=(",", ":"),
+default=str)` — deterministic regardless of dict key order or which
+process wrote the entry. Every write goes through
+`append_audit_entry(session, run_id, event_type, payload)`, which reads
+the most recent entry for that `run_id` (or the zero hash, `"0" * 64`, if
+none exists yet) as `prev_hash` before computing the new `entry_hash`.
+This chains each run's entries together the same way a blockchain chains
+blocks — tampering with any entry's stored fields, or its `prev_hash`,
+makes its recomputed `entry_hash` diverge from what was originally
+written, and breaks the chain for every entry after it.
+
+`POST /api/runs/{run_id}/audit/verify` calls `verify_chain(session,
+run_id)`, which walks a run's entries in `id` order, recomputes each
+entry's expected hash from its stored fields, and confirms it matches
+both the stored `entry_hash` and the previous entry's `entry_hash` (as
+`prev_hash`). It returns `{"valid": true}` on a clean chain, or
+`{"valid": false, "first_bad_entry_id": <id>}` pointing at the first
+entry where the chain breaks — the entry that was tampered with, not
+necessarily the last one written. `GET /api/runs/{run_id}/audit` exposes
+the full ordered entry list (id, timestamp, event_type, payload_json,
+prev_hash, entry_hash) for a run so the frontend can render it directly.
