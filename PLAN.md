@@ -55,6 +55,50 @@ Build in this order. Do not reorder. Each phase depends on the previous one.
 - Report pass rate, false approval rate, false rejection rate.
 - Write results to `docs/EVAL_REPORT.md`.
 
+### Phase 6: Test execution, risk scoring, and decision layer (4-6 days)
+
+Adds three new pipeline stages — test execution, risk scoring, and
+decision synthesis via a new decision policy layer — replacing the
+placeholder `decide` node with a real, rule-driven final decision. Ships
+in two commit-ready parts.
+
+**Part A ends after:** test execution (patch application in a temp
+directory + sandboxed test-command execution) lands with its own tests.
+**Part B ends after:** risk scoring, the decision layer, and final
+documentation land.
+
+New pipeline shape:
+
+```
+scan -> evaluate -> policy_check -> apply_patch -> test_run -> risk_score -> decide
+```
+
+New `RunState` fields:
+- `patch_applied: bool`
+- `test_command: str`
+- `test_result: dict` — `{exit_code, stdout, stderr, duration_seconds}`
+- `risk_score: int` (0-100)
+- `risk_band: Literal["low", "medium", "high"]`
+- `risk_factors: list[dict]`
+- `final_decision: Literal["approved", "requires_review", "blocked"]`
+
+New configuration surfaces:
+- `AGENTRAIL_ALLOWED_TEST_COMMANDS` — fail-closed allowlist of test-runner
+  program names (argv[0] only), same pattern as
+  `AGENTRAIL_ALLOWED_REPO_ROOTS`.
+- `backend/policies/risk.yaml` — weighted risk-scoring config (policy
+  hits, test outcome, patch size, sensitive paths).
+- `backend/policies/decision.yaml` — ordered, first-match-wins rules
+  mapping run state to a final decision.
+
+Non-goals for this phase:
+- No container sandboxing of test execution (host subprocess only,
+  allowlisted commands, timeouts). Container/VM isolation is Phase 7 or
+  later.
+- No cloud or remote test execution.
+- No automatic test-command inference from the repo. The caller supplies
+  `test_command` explicitly.
+
 ## 3. Frontend Requirements
 
 The frontend must show the user what the backend is doing, in real time, without hiding any step. A user must be able to answer these three questions from the UI alone:
