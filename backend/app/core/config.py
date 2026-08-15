@@ -28,6 +28,8 @@ class Settings(BaseSettings):
 
     # Policy-as-code
     policy_file_path: str = "backend/policies/default.yaml"
+    risk_policy_file_path: str = "backend/policies/risk.yaml"
+    decision_policy_file_path: str = "backend/policies/decision.yaml"
 
     # External patch ingestion — repo_path allowlist for POST /runs/verify_patch.
     # Comma-separated. Empty (the default) fails closed: no repo_path is accepted.

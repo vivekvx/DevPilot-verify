@@ -18,8 +18,10 @@ from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.core.observability import RequestLoggingMiddleware, configure_logging
 from app.db.session import SessionLocal, init_db
+from app.decision.loader import load_decision_rules
 from app.graph.pipeline import build_graph
 from app.policy.loader import load_policies
+from app.risk.loader import load_risk_config
 
 logger = logging.getLogger("agentrail.checkpoint")
 
@@ -51,12 +53,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
 
         app.state.policies = load_policies(settings.policy_file_path)
+        app.state.risk_config = load_risk_config(settings.risk_policy_file_path)
+        app.state.decision_rules = load_decision_rules(settings.decision_policy_file_path)
 
         app.state.graph = build_graph(
             app.state.checkpointer,
             SessionLocal,
             app.state.policies,
             settings.allowed_test_commands_list,
+            app.state.risk_config,
+            app.state.decision_rules,
         )
 
         yield

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Callable, TypedDict
+from typing import Annotated, Callable, Literal, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, StateGraph
@@ -9,11 +9,15 @@ from pydantic import Field as PydanticField
 from sqlalchemy.orm import Session
 
 from app.audit.chain import append_audit_entry
+from app.decision.evaluator import evaluate_decision
+from app.decision.loader import DecisionRule, default_decision_rules
 from app.exec.cleanup import register_cleanup
 from app.exec.patcher import PatchApplicationError, apply_patch_in_tempdir
 from app.exec.runner import run_test_command
 from app.policy.evaluator import decide_from_hits, evaluate_policies
 from app.policy.loader import PolicyRule
+from app.risk.loader import RiskConfig, default_risk_config
+from app.risk.scorer import score_run
 
 SessionFactory = Callable[[], Session]
 
@@ -30,6 +34,10 @@ class RunState(TypedDict):
     patch_applied: bool | None
     test_command: str | None
     test_result: dict | None
+    risk_score: int | None
+    risk_band: Literal["low", "medium", "high"] | None
+    risk_factors: list[dict]
+    final_decision: Literal["approved", "requires_review", "blocked"] | None
     # Internal only — points at the temp dir apply_patch created, so
     # test_run and _create_and_run's cleanup can find it. Field(exclude=True)
     # keeps it out of API responses; it's a server-side filesystem path, not
@@ -204,11 +212,113 @@ def _make_test_run_node(session_factory: SessionFactory, allowed_test_commands: 
     return node
 
 
+def _make_risk_score_node(session_factory: SessionFactory, risk_config: RiskConfig):
+    name = "risk_score"
+
+    def node(state: RunState) -> dict:
+        run_id = state["run_id"]
+        with session_factory() as session:
+            append_audit_entry(session, run_id, "node_started", {"node": name})
+            session.commit()
+
+        scored = score_run(
+            risk_config,
+            state.get("policy_hits") or [],
+            state.get("test_result"),
+            state.get("patch_diff"),
+        )
+
+        with session_factory() as session:
+            append_audit_entry(session, run_id, "risk_scored", scored)
+            session.commit()
+
+        result = {
+            "phase": name,
+            "notes": state["notes"] + [f"{name} complete"],
+            "risk_score": scored["score"],
+            "risk_band": scored["band"],
+            "risk_factors": scored["factors"],
+        }
+
+        with session_factory() as session:
+            append_audit_entry(
+                session, run_id, "node_completed", {"node": name, "phase": result["phase"]}
+            )
+            session.commit()
+
+        return result
+
+    node.__name__ = name
+    return node
+
+
+def _test_outcome(test_result: dict | None) -> str:
+    if test_result is None:
+        return "not_run"
+    if test_result.get("timed_out"):
+        return "timed_out"
+    exit_code = test_result.get("exit_code")
+    if exit_code == 0:
+        return "passed"
+    if exit_code is None:
+        return "rejected"
+    return "failed"
+
+
+def _make_decide_node(session_factory: SessionFactory, decision_rules: list[DecisionRule]):
+    name = "decide"
+
+    def node(state: RunState) -> dict:
+        run_id = state["run_id"]
+        with session_factory() as session:
+            append_audit_entry(session, run_id, "node_started", {"node": name})
+            session.commit()
+
+        context = {
+            "policy_decision": state.get("policy_decision") or "clean",
+            "risk_band": state.get("risk_band") or "low",
+            "test_outcome": _test_outcome(state.get("test_result")),
+        }
+        final_decision, matched_rule_id = evaluate_decision(decision_rules, context)
+
+        with session_factory() as session:
+            append_audit_entry(
+                session,
+                run_id,
+                "decision_evaluated",
+                {
+                    "decision": final_decision,
+                    "matched_rule_id": matched_rule_id,
+                    "context": context,
+                },
+            )
+            session.commit()
+
+        result = {
+            "phase": name,
+            "notes": state["notes"] + [f"{name} complete"],
+            "final_decision": final_decision,
+        }
+
+        with session_factory() as session:
+            append_audit_entry(
+                session, run_id, "node_completed", {"node": name, "phase": result["phase"]}
+            )
+            session.commit()
+
+        return result
+
+    node.__name__ = name
+    return node
+
+
 def build_graph(
     checkpointer: BaseCheckpointSaver | None,
     session_factory: SessionFactory,
     policies: list[PolicyRule] | None = None,
     allowed_test_commands: list[str] | None = None,
+    risk_config: RiskConfig | None = None,
+    decision_rules: list[DecisionRule] | None = None,
     interrupt_after: list[str] | None = None,
 ):
     graph = StateGraph(RunState)
@@ -219,14 +329,21 @@ def build_graph(
     graph.add_node(
         "test_run", _make_test_run_node(session_factory, allowed_test_commands or [])
     )
-    graph.add_node("decide", _make_node("decide", session_factory))
+    graph.add_node(
+        "risk_score",
+        _make_risk_score_node(session_factory, risk_config or default_risk_config()),
+    )
+    graph.add_node(
+        "decide", _make_decide_node(session_factory, decision_rules or default_decision_rules())
+    )
 
     graph.set_entry_point("scan")
     graph.add_edge("scan", "evaluate")
     graph.add_edge("evaluate", "policy_check")
     graph.add_edge("policy_check", "apply_patch")
     graph.add_edge("apply_patch", "test_run")
-    graph.add_edge("test_run", "decide")
+    graph.add_edge("test_run", "risk_score")
+    graph.add_edge("risk_score", "decide")
     graph.add_edge("decide", END)
 
     return graph.compile(checkpointer=checkpointer, interrupt_after=interrupt_after)

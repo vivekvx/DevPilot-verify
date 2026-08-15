@@ -20,7 +20,11 @@ EXPECTED_EVENT_TYPES = [
     "node_started",  # test_run
     "test_skipped",  # no patch_diff/repo_path on this run, so patch_applied=False
     "node_completed",  # test_run
+    "node_started",  # risk_score
+    "risk_scored",
+    "node_completed",  # risk_score
     "node_started",  # decide
+    "decision_evaluated",
     "node_completed",  # decide
     "run_completed",
 ]
@@ -37,8 +41,8 @@ def test_run_produces_verifiable_audit_log_and_detects_tampering(client: TestCli
     assert audit_resp.status_code == 200
     entries = audit_resp.json()
 
-    # 3. Exactly 17 entries, in the expected order.
-    assert len(entries) == 17
+    # 3. Exactly 21 entries, in the expected order.
+    assert len(entries) == 21
     assert [e["event_type"] for e in entries] == EXPECTED_EVENT_TYPES
     assert [e["id"] for e in entries] == sorted(e["id"] for e in entries)
 

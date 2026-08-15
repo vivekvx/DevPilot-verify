@@ -52,6 +52,10 @@ def _create_and_run(
         "patch_applied": None,
         "test_command": test_command,
         "test_result": None,
+        "risk_score": None,
+        "risk_band": None,
+        "risk_factors": [],
+        "final_decision": None,
         "_temp_repo_path": None,
     }
     config = {"configurable": {"thread_id": run_id}}
@@ -264,4 +268,23 @@ def list_policies(request: Request) -> list[PolicySummary]:
             id=p.id, description=p.description, action=p.action, severity=p.severity
         )
         for p in request.app.state.policies
+    ]
+
+
+class DecisionRuleSummary(BaseModel):
+    id: str
+    description: str
+    when: dict[str, str]
+    decision: str
+
+
+@policies_router.get("/decision_rules", response_model=list[DecisionRuleSummary])
+def list_decision_rules(request: Request) -> list[DecisionRuleSummary]:
+    """Ordered — index in this list is evaluation order, first-match-wins.
+    The last entry is always the catch-all (empty `when`)."""
+    return [
+        DecisionRuleSummary(
+            id=r.id, description=r.description, when=r.when, decision=r.decision
+        )
+        for r in request.app.state.decision_rules
     ]
