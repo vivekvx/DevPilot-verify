@@ -1,0 +1,41 @@
+policies:
+  - id: block-secret-files
+    description: "Block patches that write to .env, secrets/, or key files"
+    action: block
+    severity: high
+    match:
+      type: file_path
+      patterns:
+        - "\\.env$"
+        - "\\.env\\.(?!example$)[^.]+$"
+        - "^secrets/"
+        - "\\.key$"
+        - "\\.pem$"
+
+  - id: block-oversized-patch
+    description: "Block patches larger than 500 changed lines"
+    action: block
+    severity: medium
+    match:
+      type: patch_size
+      max_lines: 500
+
+  - id: warn-migrations
+    description: "Warn on patches touching database migrations"
+    action: warn
+    severity: medium
+    match:
+      type: file_path
+      patterns:
+        - "^migrations/"
+        - "^alembic/versions/"
+
+  - id: warn-ci-config
+    description: "Warn on patches touching CI configuration"
+    action: warn
+    severity: low
+    match:
+      type: file_path
+      patterns:
+        - "^\\.github/workflows/"
+        - "^\\.gitlab-ci\\.yml$"

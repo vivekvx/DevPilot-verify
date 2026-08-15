@@ -7,12 +7,15 @@ from app.db.session import SessionLocal
 
 EXPECTED_EVENT_TYPES = [
     "run_created",
-    "node_started",
-    "node_completed",
-    "node_started",
-    "node_completed",
-    "node_started",
-    "node_completed",
+    "node_started",  # scan
+    "node_completed",  # scan
+    "node_started",  # evaluate
+    "node_completed",  # evaluate
+    "node_started",  # policy_check
+    "policy_evaluated",
+    "node_completed",  # policy_check
+    "node_started",  # decide
+    "node_completed",  # decide
     "run_completed",
 ]
 
@@ -28,8 +31,8 @@ def test_run_produces_verifiable_audit_log_and_detects_tampering(client: TestCli
     assert audit_resp.status_code == 200
     entries = audit_resp.json()
 
-    # 3. Exactly 8 entries, in the expected order.
-    assert len(entries) == 8
+    # 3. Exactly 11 entries, in the expected order.
+    assert len(entries) == 11
     assert [e["event_type"] for e in entries] == EXPECTED_EVENT_TYPES
     assert [e["id"] for e in entries] == sorted(e["id"] for e in entries)
 

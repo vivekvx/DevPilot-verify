@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     postgres_url: str | None = None
     checkpoint_enabled: bool = False
 
+    # Policy-as-code
+    policy_file_path: str = "backend/policies/default.yaml"
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"

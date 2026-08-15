@@ -64,6 +64,11 @@ def test_run_survives_simulated_crash_and_resumes_to_completion() -> None:
 
     # 5. The run completes with notes from all three nodes.
     assert result["phase"] == "decide"
-    assert result["notes"] == ["scan complete", "evaluate complete", "decide complete"]
+    assert result["notes"] == [
+        "scan complete",
+        "evaluate complete",
+        "policy_check complete",
+        "decide complete",
+    ]
 
     pool2.close()

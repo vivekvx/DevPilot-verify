@@ -13,12 +13,13 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 
 from app.api.routes_auth import router as auth_router
-from app.api.routes_runs import router as runs_router
+from app.api.routes_runs import policies_router, router as runs_router
 from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.core.observability import RequestLoggingMiddleware, configure_logging
 from app.db.session import SessionLocal, init_db
 from app.graph.pipeline import build_graph
+from app.policy.loader import load_policies
 
 logger = logging.getLogger("agentrail.checkpoint")
 
@@ -49,7 +50,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 "survive a restart."
             )
 
-        app.state.graph = build_graph(app.state.checkpointer, SessionLocal)
+        app.state.policies = load_policies(settings.policy_file_path)
+
+        app.state.graph = build_graph(app.state.checkpointer, SessionLocal, app.state.policies)
 
         yield
     finally:
@@ -72,6 +75,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(runs_router)
+app.include_router(policies_router)
 
 
 @app.get("/health")

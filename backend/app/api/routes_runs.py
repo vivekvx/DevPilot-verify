@@ -12,6 +12,7 @@ from app.db.session import SessionLocal
 from app.graph.pipeline import RunState
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
+policies_router = APIRouter(tags=["policies"])
 
 
 class CreateRunRequest(BaseModel):
@@ -34,6 +35,8 @@ def create_run(body: CreateRunRequest, request: Request) -> RunResponse:
         "patch_source": body.patch_source,
         "patch_diff": body.patch_diff,
         "notes": [],
+        "policy_hits": [],
+        "policy_decision": "pending",
     }
     config = {"configurable": {"thread_id": run_id}}
 
@@ -66,13 +69,29 @@ def create_run(body: CreateRunRequest, request: Request) -> RunResponse:
     return RunResponse(run_id=run_id, state=result)
 
 
+def _get_state_or_404(graph, config: dict):
+    try:
+        snapshot = graph.get_state(config)
+    except ValueError as exc:
+        # LangGraph raises a bare ValueError when compiled with no
+        # checkpointer (CHECKPOINT_ENABLED=false) — state was never
+        # persisted, so it genuinely can't be queried. Surface this as a
+        # clean error instead of an unhandled 500.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Run state is not queryable: {exc}. Set CHECKPOINT_ENABLED=true "
+            "and POSTGRES_URL to enable it.",
+        ) from exc
+    if not snapshot.values:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    return snapshot
+
+
 @router.get("/{run_id}/status", response_model=RunResponse)
 def get_run_status(run_id: str, request: Request) -> RunResponse:
     graph = request.app.state.graph
     config = {"configurable": {"thread_id": run_id}}
-    snapshot = graph.get_state(config)
-    if not snapshot.values:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    snapshot = _get_state_or_404(graph, config)
     return RunResponse(run_id=run_id, state=snapshot.values)
 
 
@@ -80,9 +99,7 @@ def get_run_status(run_id: str, request: Request) -> RunResponse:
 def resume_run(run_id: str, request: Request) -> RunResponse:
     graph = request.app.state.graph
     config = {"configurable": {"thread_id": run_id}}
-    snapshot = graph.get_state(config)
-    if not snapshot.values:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    _get_state_or_404(graph, config)
     result = graph.invoke(None, config=config)
     return RunResponse(run_id=run_id, state=result)
 
@@ -133,3 +150,20 @@ def verify_run_audit(run_id: str) -> VerifyChainResponse:
     with SessionLocal() as session:
         valid, first_bad_entry_id = verify_chain(session, run_id)
     return VerifyChainResponse(valid=valid, first_bad_entry_id=first_bad_entry_id)
+
+
+class PolicySummary(BaseModel):
+    id: str
+    description: str
+    action: str
+    severity: str
+
+
+@policies_router.get("/policies", response_model=list[PolicySummary])
+def list_policies(request: Request) -> list[PolicySummary]:
+    return [
+        PolicySummary(
+            id=p.id, description=p.description, action=p.action, severity=p.severity
+        )
+        for p in request.app.state.policies
+    ]

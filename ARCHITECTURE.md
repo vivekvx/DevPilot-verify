@@ -64,3 +64,40 @@ entry where the chain breaks — the entry that was tampered with, not
 necessarily the last one written. `GET /api/runs/{run_id}/audit` exposes
 the full ordered entry list (id, timestamp, event_type, payload_json,
 prev_hash, entry_hash) for a run so the frontend can render it directly.
+
+## Policy evaluation
+
+Policy is data, not code: rules live in `backend/policies/default.yaml`
+(path configurable via `POLICY_FILE_PATH`), loaded once at startup by
+`load_policies()` (`backend/app/policy/loader.py`) into Pydantic
+`PolicyRule` models and stored on `app.state.policies`. A malformed
+policy file raises `PolicyFileError` with a readable message instead of
+a raw YAML/Pydantic traceback, so a bad edit to the policy file fails
+loudly at startup rather than silently.
+
+This phase supports exactly two match types, deliberately not a general
+rule DSL:
+
+- `file_path` — a list of regex patterns checked against every file path
+  touched by the patch's diff (via `parse_diff_files`, which reads
+  unified-diff `+++ b/<path>` / `--- a/<path>` headers).
+- `patch_size` — a `max_lines` threshold checked against the diff's
+  total added+removed line count (`count_diff_lines`).
+
+`evaluate_policies(policies, patch_diff)` (`backend/app/policy/evaluator.py`)
+runs every rule against the diff and returns a list of hits (rule_id,
+description, action, severity, and either `matched_files` or
+`matched_size`). `decide_from_hits(hits)` reduces those hits to a single
+decision: `"blocked"` if any hit is a `block` rule, else `"warned"` if
+any hit is a `warn` rule, else `"clean"` — block always wins over warn.
+
+In the pipeline, a `policy_check` node sits between `evaluate` and
+`decide` (`scan -> evaluate -> policy_check -> decide`). It stores the
+hits and decision on the run's state (`policy_hits`, `policy_decision`)
+and writes one `policy_evaluated` audit entry per run — with payload
+`{"hits": [...], "decision": ...}` — even when there are zero hits, so
+"nothing matched" is as much a recorded decision as a block. As of this
+phase, a `blocked` decision is recorded but does not halt the graph: the
+approval gate that would act on it is a separate, not-yet-built pipeline
+stage (see PLAN.md section 3.1's stage list, `policy check` then
+`approval gate`).
