@@ -1,0 +1,40 @@
+# Weighted risk-scoring config for the risk_score pipeline node
+# (backend/app/risk/scorer.py). Score is 0-100, clamped, built from four
+# independent signals: policy hits, test outcome, patch size, and sensitive
+# paths. See backend/app/risk/loader.py for the schema this must satisfy.
+
+weights:
+  # Per policy_hits entry, keyed by the hit's `action`.
+  policy_hit_block: 40
+  policy_hit_warn: 15
+  # Test outcome, from test_run's test_result.
+  test_failed: 30
+  test_timed_out: 20
+
+patch_size:
+  # No points below this many changed lines (see
+  # app.policy.evaluator.count_diff_lines).
+  threshold_lines: 100
+  # Points added per 10 lines over threshold_lines, capped at max_points.
+  points_per_10_lines_over: 2
+  max_points: 20
+
+# Independent of policy hits — a patch can touch a sensitive path without
+# tripping a block-on-file-path policy rule (e.g. a warn-only policy, or no
+# matching policy rule at all), and risk scoring should still weigh it.
+sensitive_paths:
+  - pattern: "\\.env$"
+    points: 25
+    description: "touches a .env file"
+  - pattern: "secrets/"
+    points: 25
+    description: "touches a secrets/ path"
+  - pattern: "\\.key$"
+    points: 20
+    description: "touches a .key file"
+
+# score <= low_max -> "low"; low_max < score <= medium_max -> "medium";
+# score > medium_max -> "high".
+bands:
+  low_max: 39
+  medium_max: 69
