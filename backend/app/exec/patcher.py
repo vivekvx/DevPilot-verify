@@ -7,13 +7,52 @@ import tempfile
 from pathlib import Path
 from typing import Callable
 
-from app.policy.evaluator import parse_diff_files
-
 logger = logging.getLogger("agentrail.exec.patcher")
 
 
 class PatchApplicationError(RuntimeError):
     """Raised when a patch cannot be applied with either `patch` or `git apply`."""
+
+
+def _diff_header_targets(patch_diff: str) -> list[str]:
+    """Extract raw file targets from every `---`/`+++` header line.
+
+    Deliberately does NOT assume the conventional `a/`/`b/` prefix the way
+    app.policy.evaluator.parse_diff_files does — that assumption is fine for
+    policy matching, but for a security check it's a bypass: a header like
+    `--- foo/../../escape.txt` (no `a/` prefix) is a path `patch`/`git apply`
+    will still happily act on, and skipping it here would mean this function
+    never inspects it at all.
+    """
+    targets = []
+    for line in patch_diff.splitlines():
+        for prefix in ("--- ", "+++ "):
+            if line.startswith(prefix):
+                # Real unified-diff headers may carry a trailing
+                # tab-separated timestamp after the path.
+                path = line[len(prefix) :].split("\t", 1)[0].strip()
+                if path and path != "/dev/null":
+                    targets.append(path)
+    return targets
+
+
+def _strip_p1(path: str) -> str:
+    """Mirror what `patch -p1` / `git apply -p1` actually strip.
+
+    Both strip the smallest prefix through the first `/` — not "the a/ or
+    b/ component": an absolute path's leading `/` counts as that first
+    slash (leaving the rest as a path relative to cwd), and a path with no
+    `a/`/`b/` prefix at all still has its first component stripped the same
+    way. A bare filename with no `/` has nothing to strip.
+
+    # assumes -p1: apply_patch_in_tempdir always invokes both tools with
+    # `-p1`. If that strip level ever becomes configurable, this function's
+    # stripping must change in lockstep or the containment check below will
+    # validate against the wrong post-strip path.
+    """
+    if "/" in path:
+        return path.split("/", 1)[1]
+    return path
 
 
 def _reject_path_traversal(repo_dir: Path, patch_diff: str) -> None:
@@ -23,15 +62,20 @@ def _reject_path_traversal(repo_dir: Path, patch_diff: str) -> None:
     reliable defense across platforms — this host's `patch` (BSD/Apple, not
     GNU) happily writes a `../escape.txt`-style target one directory above
     repo_dir with no error and no warning. Checked up front, before either
-    tool runs, using the same resolve()+parents containment pattern as
-    AGENTRAIL_ALLOWED_REPO_ROOTS.
+    tool runs, by reproducing the tool's own `-p1` stripping and then using
+    the same resolve()+parents containment pattern as
+    AGENTRAIL_ALLOWED_REPO_ROOTS (not a string-prefix check — a sibling
+    directory whose name happens to start with repo_dir's name, e.g.
+    `repo_evil` next to `repo`, must not pass a prefix check that isn't
+    actually component-aware).
     """
     repo_dir_resolved = repo_dir.resolve()
-    for rel_path in parse_diff_files(patch_diff):
-        target = (repo_dir / rel_path).resolve()
+    for raw in _diff_header_targets(patch_diff):
+        stripped = _strip_p1(raw)
+        target = (repo_dir / stripped).resolve()
         if target != repo_dir_resolved and repo_dir_resolved not in target.parents:
             raise PatchApplicationError(
-                f"patch targets a path outside the repo: {rel_path}"
+                f"patch targets a path outside the repo: {raw}"
             )
 
 
