@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import os
 import uuid
+from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.audit.chain import append_audit_entry, verify_chain
+from app.core.config import get_settings
 from app.db.models_audit import AuditLogEntry
 from app.db.session import SessionLocal
 from app.graph.pipeline import RunState
@@ -25,34 +29,42 @@ class RunResponse(BaseModel):
     state: RunState
 
 
-@router.post("", response_model=RunResponse, status_code=status.HTTP_201_CREATED)
-def create_run(body: CreateRunRequest, request: Request) -> RunResponse:
-    graph = request.app.state.graph
+def _create_and_run(
+    session_factory,
+    graph,
+    patch_source: str,
+    patch_diff: str | None,
+    extra_audit_payload: dict,
+) -> dict:
     run_id = str(uuid.uuid4())
     initial_state: RunState = {
         "run_id": run_id,
         "phase": "pending",
-        "patch_source": body.patch_source,
-        "patch_diff": body.patch_diff,
+        "patch_source": patch_source,
+        "patch_diff": patch_diff,
         "notes": [],
         "policy_hits": [],
         "policy_decision": "pending",
     }
     config = {"configurable": {"thread_id": run_id}}
 
-    with SessionLocal() as session:
+    with session_factory() as session:
         append_audit_entry(
             session,
             run_id,
             "run_created",
-            {"patch_source": body.patch_source, "has_diff": body.patch_diff is not None},
+            {
+                "patch_source": patch_source,
+                "has_diff": patch_diff is not None,
+                **extra_audit_payload,
+            },
         )
         session.commit()
 
     try:
         result = graph.invoke(initial_state, config=config)
     except Exception as exc:
-        with SessionLocal() as session:
+        with session_factory() as session:
             append_audit_entry(
                 session,
                 run_id,
@@ -62,11 +74,72 @@ def create_run(body: CreateRunRequest, request: Request) -> RunResponse:
             session.commit()
         raise
 
-    with SessionLocal() as session:
+    with session_factory() as session:
         append_audit_entry(session, run_id, "run_completed", {"final_phase": result["phase"]})
         session.commit()
 
-    return RunResponse(run_id=run_id, state=result)
+    return {"run_id": run_id, "state": result}
+
+
+@router.post("", response_model=RunResponse, status_code=status.HTTP_201_CREATED)
+def create_run(body: CreateRunRequest, request: Request) -> RunResponse:
+    outcome = _create_and_run(
+        SessionLocal, request.app.state.graph, body.patch_source, body.patch_diff, {}
+    )
+    return RunResponse(**outcome)
+
+
+class VerifyPatchRequest(BaseModel):
+    patch_diff: str
+    repo_path: str
+    source: Literal["cursor", "claude-code", "copilot", "manual", "other"]
+    description: str | None = None
+
+
+class VerifyPatchResponse(RunResponse):
+    source: str
+    repo_path: str
+
+
+@router.post(
+    "/verify_patch", response_model=VerifyPatchResponse, status_code=status.HTTP_201_CREATED
+)
+def verify_patch(body: VerifyPatchRequest, request: Request) -> VerifyPatchResponse:
+    if not os.path.isdir(body.repo_path):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"repo_path does not exist or is not a directory: {body.repo_path}",
+        )
+
+    resolved_repo_path = Path(body.repo_path).resolve()
+    allowed_roots = get_settings().allowed_repo_roots_list
+
+    if not allowed_roots:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No repo roots are configured (AGENTRAIL_ALLOWED_REPO_ROOTS is unset). "
+            "verify_patch fails closed and accepts no repo_path until this is set.",
+        )
+
+    is_allowed = any(
+        resolved_repo_path == Path(root).resolve()
+        or Path(root).resolve() in resolved_repo_path.parents
+        for root in allowed_roots
+    )
+    if not is_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"repo_path {resolved_repo_path} is not within an allowed repo root",
+        )
+
+    outcome = _create_and_run(
+        SessionLocal,
+        request.app.state.graph,
+        body.source,
+        body.patch_diff,
+        {"repo_path": body.repo_path, "description": body.description},
+    )
+    return VerifyPatchResponse(**outcome, source=body.source, repo_path=body.repo_path)
 
 
 def _get_state_or_404(graph, config: dict):

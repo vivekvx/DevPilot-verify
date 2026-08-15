@@ -101,3 +101,29 @@ phase, a `blocked` decision is recorded but does not halt the graph: the
 approval gate that would act on it is a separate, not-yet-built pipeline
 stage (see PLAN.md section 3.1's stage list, `policy check` then
 `approval gate`).
+
+## Patch ingestion
+
+There are two entry points into the same pipeline, both building the same
+`RunState` and calling `graph.invoke()` through a shared internal helper
+(`_create_and_run` in `backend/app/api/routes_runs.py`):
+
+- `POST /api/runs` — the original entry point. `patch_source` defaults to
+  `"manual"` and `patch_diff` is optional, for runs created without an
+  external patch already in hand.
+- `POST /api/runs/verify_patch` — external patch ingestion (Phase 4). Takes
+  a required `patch_diff`, a `repo_path` (validated to exist and be a
+  directory before the run is created — a 400 otherwise), a `source`
+  (`cursor`, `claude-code`, `copilot`, `manual`, or `other`), and an
+  optional `description`. `repo_path` and `description` are folded into
+  the `run_created` audit entry's payload alongside `patch_source` and
+  `has_diff`, so the audit trail records where a patch came from even
+  though `RunState` itself has no `repo_path` field.
+
+Both endpoints run the identical `scan -> evaluate -> policy_check ->
+decide` pipeline against `patch_diff` and return the same final state
+shape (`RunResponse`); `verify_patch`'s response additionally echoes
+`source` and `repo_path` for caller convenience. No new pipeline stage was
+added for external patches — Phase 4 is deliberately scoped to accepting
+an already-existing diff, not generating one (see PLAN.md section 2,
+Phase 4: "Skip the fix-generation step. The patch already exists.").

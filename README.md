@@ -12,7 +12,7 @@ Multiple AI coding agents (Cursor, Claude Code, Devin, and others) now write pat
 
 ## Current status
 
-Under active development. See PLAN.md for the build phases. Runs are now backed by an immutable, hash-chained audit log, and every patch is evaluated against a policy-as-code layer.
+Under active development. See PLAN.md for the build phases. Runs are now backed by an immutable, hash-chained audit log, every patch is evaluated against a policy-as-code layer, and external patches (from Cursor, Claude Code, Copilot, or manual submission) can be submitted directly via `POST /api/runs/verify_patch`.
 
 ## Architecture
 
@@ -52,6 +52,36 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000).
 
 > The app is minimal during the pivot. Phases in PLAN.md rebuild it around patch verification.
+
+## Try it
+
+Submit an external patch for verification (run the backend first, see Quickstart):
+
+```bash
+curl -X POST http://localhost:8000/api/runs/verify_patch \
+  -H "Content-Type: application/json" \
+  -d '{
+    "patch_diff": "diff --git a/.env b/.env\n--- a/.env\n+++ b/.env\n+API_KEY=sk_live_abcdef1234567890",
+    "repo_path": "/tmp",
+    "source": "cursor"
+  }'
+```
+
+Key fields in the response:
+
+```json
+{
+  "run_id": "…",
+  "state": {
+    "policy_decision": "blocked",
+    "policy_hits": [
+      {"rule_id": "block-secret-files", "action": "block", "matched_files": [".env"]}
+    ]
+  },
+  "source": "cursor",
+  "repo_path": "/tmp"
+}
+```
 
 ## Roadmap
 

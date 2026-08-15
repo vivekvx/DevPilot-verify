@@ -1,0 +1,12 @@
+diff --git a/src/app.py b/src/app.py
+index 1111111..2222222 100644
+--- a/src/app.py
++++ b/src/app.py
+@@ -10,7 +10,9 @@ def compute_total(items):
+     total = 0
+     for item in items:
+         total += item.price
+-    return total
++    if total < 0:
++        raise ValueError("total cannot be negative")
++    return round(total, 2)

@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     # Policy-as-code
     policy_file_path: str = "backend/policies/default.yaml"
 
+    # External patch ingestion — repo_path allowlist for POST /runs/verify_patch.
+    # Comma-separated. Empty (the default) fails closed: no repo_path is accepted.
+    allowed_repo_roots: str = Field(
+        default="", validation_alias="AGENTRAIL_ALLOWED_REPO_ROOTS"
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"
@@ -36,6 +42,10 @@ class Settings(BaseSettings):
     @property
     def origins_list(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+
+    @property
+    def allowed_repo_roots_list(self) -> list[str]:
+        return [r.strip() for r in self.allowed_repo_roots.split(",") if r.strip()]
 
     @field_validator("algorithm")
     @classmethod
