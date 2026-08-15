@@ -1,0 +1,53 @@
+# Ordered, first-match-wins rules mapping run state to a final decision.
+# See backend/app/decision/evaluator.py: rules are evaluated top to bottom
+# and the FIRST rule whose `when` conditions all match wins — later rules
+# are never consulted once a rule matches. This is not "evaluate every rule
+# and combine results"; changing that semantics silently breaks the
+# default-approve fallback below (it would always match, since `when: {}`
+# matches everything, and a "combine" evaluator would let it override an
+# earlier block).
+#
+# backend/app/decision/loader.py enforces that the LAST rule has an empty
+# `when` (matches unconditionally) so evaluation always terminates in a
+# decision instead of falling through with none.
+#
+# Context fields available to `when`, built by the `decide` pipeline node:
+#   policy_decision: "clean" | "warned" | "blocked"
+#   risk_band:       "low" | "medium" | "high"
+#   test_outcome:    "not_run" | "passed" | "failed" | "timed_out" | "rejected"
+
+rules:
+  - id: block-on-policy-block
+    description: "Policy layer already flagged this patch as blocked."
+    when:
+      policy_decision: blocked
+    decision: blocked
+
+  - id: block-on-test-failure
+    description: "The supplied test command failed against the patched repo."
+    when:
+      test_outcome: failed
+    decision: blocked
+
+  - id: review-on-high-risk
+    description: "Composite risk score is in the high band."
+    when:
+      risk_band: high
+    decision: requires_review
+
+  - id: review-on-policy-warn
+    description: "Policy layer flagged this patch with a warning."
+    when:
+      policy_decision: warned
+    decision: requires_review
+
+  - id: review-on-medium-risk
+    description: "Composite risk score is in the medium band."
+    when:
+      risk_band: medium
+    decision: requires_review
+
+  - id: default-approve
+    description: "No block or review condition matched."
+    when: {}
+    decision: approved
