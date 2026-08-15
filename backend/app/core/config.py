@@ -35,6 +35,13 @@ class Settings(BaseSettings):
         default="", validation_alias="AGENTRAIL_ALLOWED_REPO_ROOTS"
     )
 
+    # Test execution — argv[0]-only allowlist for POST /runs/verify_patch's
+    # test_command. Comma-separated. Empty (the default) fails closed: test
+    # execution is disabled entirely.
+    allowed_test_commands: str = Field(
+        default="", validation_alias="AGENTRAIL_ALLOWED_TEST_COMMANDS"
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"
@@ -46,6 +53,10 @@ class Settings(BaseSettings):
     @property
     def allowed_repo_roots_list(self) -> list[str]:
         return [r.strip() for r in self.allowed_repo_roots.split(",") if r.strip()]
+
+    @property
+    def allowed_test_commands_list(self) -> list[str]:
+        return [c.strip() for c in self.allowed_test_commands.split(",") if c.strip()]
 
     @field_validator("algorithm")
     @classmethod

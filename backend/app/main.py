@@ -52,7 +52,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         app.state.policies = load_policies(settings.policy_file_path)
 
-        app.state.graph = build_graph(app.state.checkpointer, SessionLocal, app.state.policies)
+        app.state.graph = build_graph(
+            app.state.checkpointer,
+            SessionLocal,
+            app.state.policies,
+            settings.allowed_test_commands_list,
+        )
 
         yield
     finally:

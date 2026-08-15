@@ -68,6 +68,8 @@ def test_run_survives_simulated_crash_and_resumes_to_completion() -> None:
         "scan complete",
         "evaluate complete",
         "policy_check complete",
+        "apply_patch complete",
+        "test_run complete",
         "decide complete",
     ]
 

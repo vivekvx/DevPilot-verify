@@ -13,6 +13,7 @@ from app.audit.chain import append_audit_entry, verify_chain
 from app.core.config import get_settings
 from app.db.models_audit import AuditLogEntry
 from app.db.session import SessionLocal
+from app.exec.cleanup import run_cleanup
 from app.graph.pipeline import RunState
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
@@ -35,6 +36,8 @@ def _create_and_run(
     patch_source: str,
     patch_diff: str | None,
     extra_audit_payload: dict,
+    repo_path: str | None = None,
+    test_command: str | None = None,
 ) -> dict:
     run_id = str(uuid.uuid4())
     initial_state: RunState = {
@@ -45,6 +48,11 @@ def _create_and_run(
         "notes": [],
         "policy_hits": [],
         "policy_decision": "pending",
+        "repo_path": repo_path,
+        "patch_applied": None,
+        "test_command": test_command,
+        "test_result": None,
+        "_temp_repo_path": None,
     }
     config = {"configurable": {"thread_id": run_id}}
 
@@ -61,6 +69,7 @@ def _create_and_run(
         )
         session.commit()
 
+    result: dict | None = None
     try:
         result = graph.invoke(initial_state, config=config)
     except Exception as exc:
@@ -73,6 +82,15 @@ def _create_and_run(
             )
             session.commit()
         raise
+    finally:
+        # apply_patch's temp dir must not survive past the run regardless
+        # of how it ended. run_cleanup pops and invokes the cleanup_fn
+        # apply_patch registered (process-local registry — a process
+        # restart between apply_patch and this line leaks the temp dir,
+        # see KNOWN_ISSUES.md). This only fires when apply_patch actually
+        # registered something; an exception raised inside apply_patch
+        # itself already cleans up after itself (see patcher.py).
+        run_cleanup(run_id)
 
     with session_factory() as session:
         append_audit_entry(session, run_id, "run_completed", {"final_phase": result["phase"]})
@@ -94,6 +112,7 @@ class VerifyPatchRequest(BaseModel):
     repo_path: str
     source: Literal["cursor", "claude-code", "copilot", "manual", "other"]
     description: str | None = None
+    test_command: str | None = None
 
 
 class VerifyPatchResponse(RunResponse):
@@ -138,6 +157,8 @@ def verify_patch(body: VerifyPatchRequest, request: Request) -> VerifyPatchRespo
         body.source,
         body.patch_diff,
         {"repo_path": body.repo_path, "description": body.description},
+        repo_path=body.repo_path,
+        test_command=body.test_command,
     )
     return VerifyPatchResponse(**outcome, source=body.source, repo_path=body.repo_path)
 
@@ -162,6 +183,10 @@ def _get_state_or_404(graph, config: dict):
 
 @router.get("/{run_id}/status", response_model=RunResponse)
 def get_run_status(run_id: str, request: Request) -> RunResponse:
+    """Note: state.test_result.stdout/stderr, if present, are truncated to
+    10KB each (see app.exec.runner.MAX_OUTPUT_BYTES) — the untruncated
+    output is never persisted anywhere, so there is no separate endpoint
+    that could return more than this."""
     graph = request.app.state.graph
     config = {"configurable": {"thread_id": run_id}}
     snapshot = _get_state_or_404(graph, config)

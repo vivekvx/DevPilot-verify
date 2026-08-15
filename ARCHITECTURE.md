@@ -113,17 +113,74 @@ There are two entry points into the same pipeline, both building the same
   external patch already in hand.
 - `POST /api/runs/verify_patch` — external patch ingestion (Phase 4). Takes
   a required `patch_diff`, a `repo_path` (validated to exist and be a
-  directory before the run is created — a 400 otherwise), a `source`
-  (`cursor`, `claude-code`, `copilot`, `manual`, or `other`), and an
-  optional `description`. `repo_path` and `description` are folded into
-  the `run_created` audit entry's payload alongside `patch_source` and
-  `has_diff`, so the audit trail records where a patch came from even
-  though `RunState` itself has no `repo_path` field.
+  directory, and checked against `AGENTRAIL_ALLOWED_REPO_ROOTS` — a 400 or
+  403 otherwise), a `source` (`cursor`, `claude-code`, `copilot`, `manual`,
+  or `other`), an optional `description`, and an optional `test_command`
+  (Phase 6). `repo_path` and `description` are also folded into the
+  `run_created` audit entry's payload alongside `patch_source` and
+  `has_diff`.
 
-Both endpoints run the identical `scan -> evaluate -> policy_check ->
-decide` pipeline against `patch_diff` and return the same final state
-shape (`RunResponse`); `verify_patch`'s response additionally echoes
-`source` and `repo_path` for caller convenience. No new pipeline stage was
-added for external patches — Phase 4 is deliberately scoped to accepting
-an already-existing diff, not generating one (see PLAN.md section 2,
-Phase 4: "Skip the fix-generation step. The patch already exists.").
+Both endpoints run the same pipeline against `patch_diff` (and, since
+Phase 6, `repo_path`/`test_command` — see "Test execution" below) and
+return the same final state shape (`RunResponse`); `verify_patch`'s
+response additionally echoes `source` and `repo_path` for caller
+convenience. No fix-generation stage was added for external patches —
+Phase 4 is deliberately scoped to accepting an already-existing diff, not
+generating one (see PLAN.md section 2, Phase 4: "Skip the fix-generation
+step. The patch already exists.").
+
+## Test execution
+
+Phase 6 adds two nodes between `policy_check` and `decide`:
+`scan -> evaluate -> policy_check -> apply_patch -> test_run -> decide`.
+
+`apply_patch` (`backend/app/graph/pipeline.py`) reads `state.repo_path`
+and `state.patch_diff` and calls `apply_patch_in_tempdir`
+(`backend/app/exec/patcher.py`), which copies `repo_path` into a fresh
+`mkdtemp()` directory (skipping `.git`) and applies the patch there with
+`patch -p1`, falling back to `git apply` if `patch` isn't on the host.
+Nothing is ever applied to the caller-supplied `repo_path` itself — only
+to a disposable copy. On success, the temp repo's path is stored on
+`state._temp_repo_path` (excluded from API responses via
+`Field(exclude=True)` — it's a server-side filesystem path, not something
+callers should see). On failure, `state.patch_applied` is `False` and
+downstream nodes treat that as "nothing to test," not an error.
+
+`test_run` calls `run_test_command` (`backend/app/exec/runner.py`) with
+`state.test_command` against the temp repo, but only if `patch_applied`
+is `True` and a `test_command` was supplied — otherwise it writes a
+`test_skipped` audit entry with a reason and moves on. The command is
+parsed with `shlex.split`, and its `argv[0]` (not the full string) is
+checked against `AGENTRAIL_ALLOWED_TEST_COMMANDS` — fail-closed, same
+pattern as `AGENTRAIL_ALLOWED_REPO_ROOTS`: an empty/unset allowlist
+rejects every command. `subprocess.run` executes with `shell=False`, a
+configurable timeout, and stdout/stderr each truncated to 10KB before
+being stored on `state.test_result` and written to the `test_completed`
+audit entry — full untruncated output is never persisted anywhere, which
+is why there's no `/test_output` endpoint (there would be nothing extra
+for it to return beyond what `/status` already has).
+
+A failing test does not halt the pipeline in this phase — `test_run`
+records the result and moves on; interpreting a nonzero exit code into a
+final decision is Part B's `decide` node, not `test_run`'s job.
+
+Temp-dir cleanup goes through a process-local registry
+(`backend/app/exec/cleanup.py`): `apply_patch` calls
+`register_cleanup(run_id, cleanup_fn)` with the `cleanup_fn`
+`apply_patch_in_tempdir` returned, and a `try/finally` around
+`graph.invoke()` in `_create_and_run` (`backend/app/api/routes_runs.py`)
+calls `run_cleanup(run_id)`, which pops and invokes it. This runs
+regardless of which node the pipeline exits from, without needing a
+dedicated graph node or a handle to `RunState` in the `finally` block. The
+gap this doesn't cover: the registry is in-process memory, so a process
+restart (crash, deploy) between `apply_patch` registering the cleanup and
+`run_cleanup` firing leaks the temp dir (see KNOWN_ISSUES.md).
+
+`apply_patch_in_tempdir` (`backend/app/exec/patcher.py`) also rejects, before
+either `patch` or `git apply` runs, any diff whose target file resolves
+outside `repo_dir` — reusing `parse_diff_files` and the same
+`resolve()`/`.parents` containment check as `AGENTRAIL_ALLOWED_REPO_ROOTS`.
+This is not redundant with `git apply`'s path checks: this host's `patch`
+binary (BSD/Apple, not GNU) applies a `../escape.txt`-style hunk with no
+error and writes outside `repo_dir`, so the pre-flight check is the actual
+defense, not the external tool's own flags.
