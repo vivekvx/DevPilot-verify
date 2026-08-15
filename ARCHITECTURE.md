@@ -131,8 +131,9 @@ step. The patch already exists.").
 
 ## Test execution
 
-Phase 6 adds two nodes between `policy_check` and `decide`:
-`scan -> evaluate -> policy_check -> apply_patch -> test_run -> decide`.
+Phase 6 adds two nodes between `policy_check` and `decide` (see "Risk
+scoring and the decision layer" below for the other two Phase 6 nodes):
+`scan -> evaluate -> policy_check -> apply_patch -> test_run -> risk_score -> decide`.
 
 `apply_patch` (`backend/app/graph/pipeline.py`) reads `state.repo_path`
 and `state.patch_diff` and calls `apply_patch_in_tempdir`
@@ -160,9 +161,9 @@ audit entry — full untruncated output is never persisted anywhere, which
 is why there's no `/test_output` endpoint (there would be nothing extra
 for it to return beyond what `/status` already has).
 
-A failing test does not halt the pipeline in this phase — `test_run`
-records the result and moves on; interpreting a nonzero exit code into a
-final decision is Part B's `decide` node, not `test_run`'s job.
+A failing test does not halt the pipeline — `test_run` records the result
+and moves on; interpreting a nonzero exit code into a final decision is
+the `decide` node's job (see below), not `test_run`'s.
 
 Temp-dir cleanup goes through a process-local registry
 (`backend/app/exec/cleanup.py`): `apply_patch` calls
@@ -184,3 +185,54 @@ This is not redundant with `git apply`'s path checks: this host's `patch`
 binary (BSD/Apple, not GNU) applies a `../escape.txt`-style hunk with no
 error and writes outside `repo_dir`, so the pre-flight check is the actual
 defense, not the external tool's own flags.
+
+## Risk scoring and the decision layer
+
+Phase 6 Part B replaces the placeholder `decide` node with two real
+nodes: `risk_score` (computes a composite score from everything the
+pipeline has learned so far) and `decide` (turns that plus the policy and
+test outcomes into one of `approved`, `requires_review`, or `blocked`).
+
+`risk_score` (`backend/app/risk/scorer.py`, `score_run`) combines four
+independent, additive signals — policy hits, test outcome, patch size,
+and sensitive paths — each weighted by `backend/policies/risk.yaml`
+(loaded once at startup by `backend/app/risk/loader.py` into a
+`RiskConfig`). The signals are deliberately independent rather than
+mutually exclusive (e.g. a patch can score points for both a failed test
+*and* touching a `.env` file), so the summed score is clamped to `[0,
+100]` rather than assumed to already fit — that clamp is load-bearing,
+not a defensive no-op. The score is then bucketed into `risk_band`
+(`low`/`medium`/`high`) via `risk.yaml`'s `bands.low_max`/`medium_max`
+thresholds. Both `risk_score` and `risk_band`, plus the list of
+contributing `risk_factors`, are written to `RunState` and to a
+`risk_scored` audit entry.
+
+`decide` (`backend/app/decision/evaluator.py`, `evaluate_decision`)
+builds a small context dict from run state —
+`policy_decision` (`clean`/`warned`/`blocked`), `risk_band`
+(`low`/`medium`/`high`), and `test_outcome` (`not_run`/`passed`/`failed`/
+`timed_out`/`rejected`, derived from `test_result`) — and evaluates it
+against `backend/policies/decision.yaml`'s ordered rule list (loaded by
+`backend/app/decision/loader.py` into a `list[DecisionRule]`). Evaluation
+is **first-match-wins**: the first rule whose `when` conditions all match
+the context decides the run, and every rule after it is never consulted
+— this is not "evaluate every rule and pick the most severe result." The
+distinction is load-bearing: `decision.yaml` ends with a catch-all rule
+(`when: {}`, matching everything, decision `approved`), and
+`load_decision_rules` refuses to load a decision file whose last rule
+isn't that catch-all — a run whose context matches an earlier `blocked`
+rule *and* trivially matches the catch-all (every context does) must
+still come out `blocked`. An evaluator that combined results instead of
+stopping at the first match would let the catch-all's `approved` override
+or contend with an earlier block, silently defaulting every run to
+approved. `tests/test_decision_evaluator.py` asserts this directly: the
+exact rule ordering `[block-on-policy-block, review-on-high-risk,
+default-approve]` against a context matching both the first and the
+catch-all rule must return `blocked`, not `approved`.
+
+The matched rule's `decision` is written to `RunState.final_decision` and
+to a `decision_evaluated` audit entry (which also records
+`matched_rule_id` and the context that was evaluated, for auditability —
+not just the outcome). `GET /decision_rules` exposes the loaded rule list
+in evaluation order, ending in the catch-all, for the frontend's policy
+panel.

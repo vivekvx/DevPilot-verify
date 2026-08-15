@@ -14,17 +14,20 @@ Postgres in all environments and update the quickstart accordingly.
 Not addressed as of Phase 3. Revisit before calling the project
 production-ready.
 
-## test_result is null until Part B of Phase 6 lands
+## Eval numbers predate Phase 6 and have not been rerun against it
 
-`GET /runs/{id}/status` now includes `test_result` (Phase 6 Part A), but
-nothing in the pipeline yet consumes it — `decide` is still the Phase
-1-5 placeholder node and doesn't look at test outcome at all. A failing
-test currently has no effect on the run's outcome.
+`docs/EVAL_REPORT.md`'s 100% policy-accuracy result was measured against
+the Phase 5 pipeline (`evaluate_policies` called directly), before test
+execution, risk scoring, or the decision layer existed. It says nothing
+about `final_decision` accuracy. The existing corpus
+(`backend/app/evals/fixtures/gold_patches.jsonl`) has no runnable fixture
+repos, so it can't be run through the full pipeline to produce a
+meaningful Phase 6 number as-is — see the Phase 6 note in
+`docs/EVAL_REPORT.md` section 1.
 
-This is intentional and transient: Part B of Phase 6 (risk scoring +
-decision layer) replaces the placeholder `decide` node with logic that
-reads `test_result.exit_code` into the final decision. Until then,
-`test_result` is populated and visible but not yet load-bearing.
+Not addressed as of Phase 6. A new eval corpus with runnable fixture
+repos (working code + a real test command per case) is required before
+`final_decision` accuracy can be reported.
 
 ## Temp-dir cleanup registry is process-local
 
