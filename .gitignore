@@ -12,3 +12,9 @@ uv.lock
 .env.*.local
 *.pem
 *.key
+
+# Phase 7 eval fixture cache — cloned repos + per-repo venvs, rebuilt by
+# `uv run python -m app.evals.setup_real_repos`. The extracted gold-patch
+# diffs (backend/app/evals/fixtures/gold_patches_real/*.diff) are the
+# reproducible artifact and stay committed; this cache does not.
+backend/app/evals/cache/

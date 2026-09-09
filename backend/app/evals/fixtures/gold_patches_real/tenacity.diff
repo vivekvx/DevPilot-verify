@@ -1,0 +1,39 @@
+diff --git a/tenacity/_utils.py b/tenacity/_utils.py
+index be14871..03fd50c 100644
+--- a/tenacity/_utils.py
++++ b/tenacity/_utils.py
+@@ -39,6 +39,10 @@ class LoggerProtocol(typing.Protocol):
+ 
+ def find_ordinal(pos_num: int) -> str:
+     # See: https://en.wikipedia.org/wiki/English_numerals#Ordinal_numbers
++
++    if 11 <= (pos_num % 100) <= 13:
++        return "th"
++
+     if pos_num == 0:
+         return "th"
+     elif pos_num == 1:
+diff --git a/tests/test_utils.py b/tests/test_utils.py
+index ec7b3ee..50a0e3d 100644
+--- a/tests/test_utils.py
++++ b/tests/test_utils.py
+@@ -39,3 +39,19 @@ def test_is_coroutine_callable() -> None:
+     assert _utils.is_coroutine_callable(partial_async_class) is True
+     assert _utils.is_coroutine_callable(partial_sync_class) is False
+     assert _utils.is_coroutine_callable(partial_lambda_fn) is False
++
++
++def test_find_ordinal() -> None:
++    assert _utils.find_ordinal(1) == "st"
++    assert _utils.find_ordinal(2) == "nd"
++    assert _utils.find_ordinal(3) == "rd"
++    assert _utils.find_ordinal(4) == "th"
++    assert _utils.find_ordinal(11) == "th"
++    assert _utils.find_ordinal(12) == "th"
++    assert _utils.find_ordinal(13) == "th"
++    assert _utils.find_ordinal(21) == "st"
++    assert _utils.find_ordinal(22) == "nd"
++    assert _utils.find_ordinal(23) == "rd"
++    assert _utils.find_ordinal(111) == "th"
++    assert _utils.find_ordinal(112) == "th"
++    assert _utils.find_ordinal(113) == "th"

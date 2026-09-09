@@ -29,6 +29,19 @@ Not addressed as of Phase 6. A new eval corpus with runnable fixture
 repos (working code + a real test command per case) is required before
 `final_decision` accuracy can be reported.
 
+## Phase 7 real-repo eval: fixtures landed, runner not yet
+
+Phase 7 Part A adds an 8-repo manifest of real historical bug-fix
+commits (`backend/app/evals/fixtures/real_repos.jsonl`), a repo-aware
+`break_a_test` corruption function (`backend/app/evals/corruptions.py`),
+and an idempotent fixture setup script
+(`backend/app/evals/setup_real_repos.py`) that clones each repo,
+extracts its gold patch, and builds a per-repo venv.
+
+No `final_decision` accuracy numbers exist yet for this corpus — Part B
+lands the full-pipeline runner (`real_repo_runner.py`) and the results.
+Until then this is fixtures only, not a working eval.
+
 ## Temp-dir cleanup registry is process-local
 
 `apply_patch`'s temp repo dir is cleaned up via a process-local registry
