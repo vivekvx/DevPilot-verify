@@ -99,6 +99,68 @@ Non-goals for this phase:
 - No automatic test-command inference from the repo. The caller supplies
   `test_command` explicitly.
 
+### Phase 7: Real-repo end-to-end evaluation (1-2 weeks)
+
+Phase 5's eval measures the policy layer in isolation, against a
+synthetic corpus (real gold patches, but corruption functions that only
+edit the patch string, never touch a real repo or run real tests — see
+KNOWN_ISSUES.md). Phase 7 closes that gap: it measures `final_decision`
+accuracy of the full pipeline (`scan -> evaluate -> policy_check ->
+apply_patch -> test_run -> risk_score -> decide`) against real,
+historical bug-fix commits from real Python OSS repositories, run
+through the actual HTTP surface (`POST /api/runs/verify_patch`), not a
+direct function call into one pipeline stage.
+
+**Scope constraint:** this eval assumes Python 3.11+ on the host,
+per-fixture venvs for dependency installation, and pytest as the test
+runner. It exercises the same host-subprocess test execution Phase 6
+shipped — no container or VM isolation. Cross-language repos and
+sandboxed/containerized test execution are both explicitly out of
+scope here and deferred to Phase 8 or later.
+
+**Corpus:** 8 real OSS Python repositories, each contributing one gold
+patch — the diff of a real, historical, merged bug-fix commit, under
+100 changed lines, with a test that exercises the fix. Each gold patch
+is paired with exactly one corruption, chosen so the 8 repos cover all
+five corruption functions with this distribution: 2× `inject_secret`,
+2× `break_a_test` (new in this phase), 2× `bloat_size`, 1×
+`touch_ci`, 1× `touch_migration`. Unlike Phase 5's corruptions, which
+only ever edit the patch string, `break_a_test` needs the checked-out
+repo itself (it edits application source, not the patch) — see Part A
+below.
+
+**Deliverables:**
+- `backend/app/evals/fixtures/real_repos.jsonl` — one manifest row per
+  repo (clone URL, base/gold commit shas, test command, assigned
+  corruption, expected decisions, pinned requirements).
+- `backend/app/evals/corruptions.py` — new `break_a_test(patch,
+  repo_dir)` corruption function, repo-aware unlike the four existing
+  ones.
+- `backend/app/evals/setup_real_repos.py` — idempotent clone + venv +
+  install script, one command, ~5-10 minutes on a cold cache.
+- `backend/app/evals/real_repo_runner.py` — eval runner that drives the
+  full HTTP pipeline (spawns `uvicorn` as a subprocess) instead of
+  calling `evaluate_policies` directly, producing the same summary
+  shape as Phase 5's runner plus `per_repo_accuracy`.
+- `docs/EVAL_REPORT.md` updated with a second corpus section reporting
+  real numbers for `final_decision` accuracy for the first time.
+
+**Part A ends after:** the fixture manifest (8 repos, gold commits
+confirmed), the `break_a_test` corruption function with unit tests, and
+the fixture setup script all land and the setup script runs cleanly
+end-to-end against all 8 repos.
+
+**Part B ends after:** the full-pipeline runner produces real numbers
+against all 8 repos and `docs/EVAL_REPORT.md`, `README.md`, and
+`KNOWN_ISSUES.md` are updated to reflect them.
+
+Non-goals for this phase:
+- No container or VM sandboxing of test execution (Phase 8+, same as
+  Phase 6's non-goal).
+- No non-Python repositories.
+- No CI integration that re-runs this eval automatically — it stays a
+  manually-invoked, documented, reproducible command for now.
+
 ## 3. Frontend Requirements
 
 The frontend must show the user what the backend is doing, in real time, without hiding any step. A user must be able to answer these three questions from the UI alone:
